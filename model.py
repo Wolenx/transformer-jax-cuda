@@ -37,6 +37,23 @@ def VJPSwiGLU(x, Wup, TWdown, Wgate, y):
 
     return (hx, hup, htdown, hgate)
 
+def VJPSwiGLUBatched(X, Wup, TWdown, Wgate, Y):
+    Xu = X @ Wup
+    Xg = X @ Wgate
+    Siluxg = SiLU(Xg)
+    Silupxg = Siluxg + Sigmoid(Xg) * (1 - Siluxg)
+    SilupxgXu = Xu * Silupxg
+    TWdy=Y@TWdown
+
+    dUp = Siluxg * TWdy
+    dGate = SilupxgXu * TWdy
+
+    hup = X.T @ dUp
+    htdown = Y.T @ (Siluxg * Xu)
+    hgate = X.T @ dGate
+    hX = dUp @ Wup.T + dGate @ Wgate.T  # (M, D)
+
+    return hX, hup, htdown, hgate
 
 def RMSNorm(x, g, e=1e-6):
     return g * x / jnp.sqrt(jnp.dot(x, x) / x.size + e)
@@ -106,8 +123,8 @@ def AttentionHeadtraining(X, Wq, Wk, Wv, Wo, Wrot, gq, gk, Mask, c=30):
     Softmaxline = jax.vmap(Softmax)
     RoPEfam = jax.vmap(RoPE)
     Qtild0, Ktild0 = (X @ Wq, X @ Wk)
-    Qtild = RMSnormFam(X @ Wq, gq)
-    Ktild = RMSnormFam(X @ Wk, gk)
+    Qtild = RMSnormFam(Qtild0, gq)
+    Ktild = RMSnormFam(Ktild0, gk)
     Q = RoPEfam(Qtild, Wrot)
     K = RoPEfam(Ktild, Wrot)
     V = X @ Wv
@@ -223,7 +240,6 @@ class Transformer_QGA_SwiGLU:
         return Y @ self.out_matrix
 
     def forward_training(self, X):
-        Mask = jnp.zeros(shape=(X.shape[0], X.shape[0]))
 
         M = X.shape[0]
         d = self.Trans_params.shape[-1]
@@ -284,7 +300,7 @@ class Transformer_QGA_SwiGLU:
         LTWo = transparam[Hq + 2 * Hkv :]
         LWo= jnp.swapaxes(LTWo, -1, -2)
 
-        hUbarre, hup, htdown, hgate = jax.vmap(VJPSwiGLU, in_axes=(0, None, None, None, 0))(Ubarre, Wup, TWdown, Wgate, y)
+        hUbarre, hup, htdown, hgate = VJPSwiGLUBatched(Ubarre, Wup, TWdown, Wgate, y)
 
         VJPRMSNormtoksequence = jax.vmap(VJPRMSNorm, in_axes=(0, None, 0))
 
@@ -321,7 +337,7 @@ class Transformer_QGA_SwiGLU:
         hgmlp = jnp.sum(Lhgmlp, axis=0)
 
         hTrans = jnp.concatenate([Lhq, LhWk, LhWv, Lho], axis=0)
-        hSwiGLU = jnp.stack([hup.sum(axis=0), htdown.sum(axis=0), hgate.sum(axis=0)], axis=0)
+        hSwiGLU = jnp.stack([hup, htdown, hgate], axis=0)
         hQK = jnp.concatenate([Lhgq, Lhgk], axis=0)
         hRMS = jnp.stack([hgatt, hgmlp], axis=0)
 
@@ -338,7 +354,7 @@ class Transformer_QGA_SwiGLU:
         freqs = 10000.0 ** (-2.0 * jnp.arange(d // 2)[None, :] / d)
         angles = pos * freqs
         Wrot = jnp.stack([jnp.cos(angles), jnp.sin(angles)], axis=-1).reshape(M, d)
-        
+
         hY = err_grad @ jnp.transpose(self.out_matrix)
         houtmatrix = jnp.transpose(Y_final) @ err_grad
         def step_fn(carry, x):
@@ -373,6 +389,6 @@ def AttentionHeadQGAfused(X, LWq, LWk, LWv, LWo, Wrot, Lgq, Lgk, Mask, c=30):
     LV = X @ LWv
     S = LQ @ jnp.transpose(LK) / jnp.sqrt(LQ.shape[-1])
     L = c * jnp.tanh(S / c) + Mask
-    Z = Softmaxline(L) @ V
-    Y = Z @ Wo
-    return Y
+    #Z = Softmaxline(L) @ V
+    #Y = Z @ Wo
+    return None #Y
