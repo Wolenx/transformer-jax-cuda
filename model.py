@@ -265,19 +265,11 @@ class Transformer_QGA_SwiGLU:
         Y, history = jax.lax.scan(step_fn, init=X, xs=(self.Trans_params, self.SwiGLU_params, self.qk_norml_params, self.rmsnorm_params))
         return (Y @ self.out_matrix, Y, history)
 
-    def VJPLayer(self, y, params, history):  # this one is for interior layers where we have transformers (y is a token sequence)
+    def VJPLayer(self, y, params, history, Wrot):  # this one is for interior layers where we have transformers (y is a token sequence)
         Xin, LQtild0, LKtild0, LQ, LK, LV, LtanhSc, LA, LZ, Xbarreatt, Outputtransformer, Ubarre = history
         Hq, Hkv = self.Hq, self.Hkv
 
-        transparam, swigluparam, qkparam, rmsnormparam = params
-
-
-        d=transparam.shape[-1]
-        M=y.shape[0]
-        pos = jnp.arange(M)[:, None]
-        freqs = 10000.0 ** (-2.0 * jnp.arange(d // 2)[None, :] / d)
-        angles = pos * freqs
-        Wrot = jnp.stack([jnp.cos(angles), jnp.sin(angles)], axis=-1).reshape(M, d)
+        transparam, swigluparam, qkparam, rmsnormparam = params        
 
         Wup, TWdown, Wgate = swigluparam
         gatt, gmlp = rmsnormparam
@@ -339,11 +331,19 @@ class Transformer_QGA_SwiGLU:
         # return gradient for final output matrix and a list of the gradients for each layer before
         # y represente le gradient de notre fonction de perte et le history bah l'ensemble des valeurs qu'on a eu durant le forward pass
         #err_grad est une matrice de forme (M, out_dim) pour un gradient selon chaque token d'entrée
+        
+        d=self.qk_norml_params.shape[-1]
+        M=Y_final.shape[0]
+        pos = jnp.arange(M)[:, None]
+        freqs = 10000.0 ** (-2.0 * jnp.arange(d // 2)[None, :] / d)
+        angles = pos * freqs
+        Wrot = jnp.stack([jnp.cos(angles), jnp.sin(angles)], axis=-1).reshape(M, d)
+        
         hY = err_grad @ jnp.transpose(self.out_matrix)
         houtmatrix = jnp.transpose(Y_final) @ err_grad
         def step_fn(carry, x):
             params, history = x
-            S=self.VJPLayer(carry, params, history)
+            S=self.VJPLayer(carry, params, history, Wrot)
             return S[0], S[1]
 
         _, Lgrad = jax.lax.scan(step_fn, init=hY, xs=((self.Trans_params, self.SwiGLU_params, self.qk_norml_params, self.rmsnorm_params), history), reverse=True)
@@ -351,3 +351,28 @@ class Transformer_QGA_SwiGLU:
         return houtmatrix, Lgrad
 
 
+def AttentionHeadQGAfused(X, LWq, LWk, LWv, LWo, Wrot, Lgq, Lgk, Mask, c=30):
+    Hq=LWq.shape[0]
+    Hkv=LWk.shape[0]
+
+    RMSnormFam = jax.vmap(RMSNorm, in_axes=(0, None))
+    RMSnormFamdouble = jax.vmap(RMSnormFam, in_axes=(0, 0))
+
+    LQtild0=X@LWq
+    LKtild0=X@LWk
+
+    LQtild = RMSnormFamdouble(LQtild0, Lgq)
+    LKtild = RMSnormFamdouble(LKtild0, Lgk)
+
+    Softmaxline = jax.vmap(Softmax)
+    RoPEfam = jax.vmap(RoPE)
+    
+    LQ = jax.vmap(RoPEfam, in_axes=(0, None))(LQtild, Wrot)
+    LK = jax.vmap(RoPEfam, in_axes=(0, None))(LKtild, Wrot)
+
+    LV = X @ LWv
+    S = LQ @ jnp.transpose(LK) / jnp.sqrt(LQ.shape[-1])
+    L = c * jnp.tanh(S / c) + Mask
+    Z = Softmaxline(L) @ V
+    Y = Z @ Wo
+    return Y
