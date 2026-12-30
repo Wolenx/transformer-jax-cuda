@@ -1,1 +1,3 @@
-I'm going to change the backward pass since i call a linear function more than once. I'll add the vectors forst then call the linear function (should almost double the performances)
+I'm going to change the backward pass since i call a linear function more than once. I'll add the vectors first then call the linear function (should almost double the performances)
+
+I have finished the first cleanup of JAX. I could go on optimizing some obvious things (like the Attention Head QGA fusing myself the call instead of using vmap) but i will do all this in CUDA purely to get faster executions. 
