@@ -301,27 +301,27 @@ class Transformer_QGA_SwiGLU:
         hX1 = y
         VJPAttentionHeadQGA = jax.vmap(VJPAttentionHead, in_axes=(None, 0, 0, 0, 0, None, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, None))
         # for attendtion heads we have some gradients for Wk and Wv more than one times (since it's QGA) so we need to properly sum them to get the right amount
-        LhXatt, LhWq, LhWk, LhWv, LhWo, LhgQ, LhgK = VJPAttentionHeadQGA(Xbarreatt, LWq, LWk, LWv, LWo, Wrot, Lgq, Lgk, LQtild0, LKtild0, LQ, LK, LV, LtanhSc, LA, LZ, hU)
-        LhXatt2, LhWq2, LhWk2, LhWv2, LhWo2, LhgQ2, LhgK2 = VJPAttentionHeadQGA(Xbarreatt, LWq, LWk, LWv, LWo, Wrot, Lgq, Lgk, LQtild0, LKtild0, LQ, LK, LV, LtanhSc, LA, LZ, y)
+        LhXatt, LhWq, LhWk, LhWv, LhWo, LhgQ, LhgK = VJPAttentionHeadQGA(Xbarreatt, LWq, LWk, LWv, LWo, Wrot, Lgq, Lgk, LQtild0, LKtild0, LQ, LK, LV, LtanhSc, LA, LZ, hU+y)
+        #LhXatt2, LhWq2, LhWk2, LhWv2, LhWo2, LhgQ2, LhgK2 = VJPAttentionHeadQGA(Xbarreatt, LWq, LWk, LWv, LWo, Wrot, Lgq, Lgk, LQtild0, LKtild0, LQ, LK, LV, LtanhSc, LA, LZ, y)
 
-        hX3, Lhgatt1 = VJPRMSNormtoksequence(Xin, gatt, jnp.sum(LhXatt, axis=0))  # Xin is the layer input
-        hX4, Lhgatt2 = VJPRMSNormtoksequence(Xin, gatt, jnp.sum(LhXatt2, axis=0))
+        hX3, Lhgatt = VJPRMSNormtoksequence(Xin, gatt, jnp.sum(LhXatt, axis=0))  # Xin is the layer input
+        #hX4, Lhgatt2 = VJPRMSNormtoksequence(Xin, gatt, jnp.sum(LhXatt2, axis=0))
 
-        hX = hX1 + hX2 + hX3 + hX4
-        Lhq = LhWq + LhWq2  # the gradients for the Hq heads
-        Lho = jnp.swapaxes(LhWo + LhWo2, -1, -2)
+        hX = hX1 + hX2 + hX3
+        Lhq = LhWq  # the gradients for the Hq heads
+        Lho = jnp.swapaxes(LhWo, -1, -2)
 
-        hgatt = jnp.sum(Lhgatt1 + Lhgatt2, axis=0)
+        hgatt = jnp.sum(Lhgatt, axis=0)
 
-        Lhgq = LhgQ + LhgQ2  # the gradients for the Hq heads
-        Ltemphgk = LhgK + LhgK2  # will be properly parsed like Wk and Wv
+        Lhgq = LhgQ  # the gradients for the Hq heads
+        Ltemphgk = LhgK  # will be properly parsed like Wk and Wv
 
         r = Hq // Hkv
 
         # we propely concat the gradients for LhWk and LhWV
 
-        LtemphWk = LhWk + LhWk2
-        LtemphWv = LhWv + LhWv2
+        LtemphWk = LhWk
+        LtemphWv = LhWv
 
         Lhgk = Ltemphgk.reshape(Hkv, r, *Ltemphgk.shape[1:]).sum(axis=1)
         LhWk = LtemphWk.reshape(Hkv, r, *LtemphWk.shape[1:]).sum(axis=1)
