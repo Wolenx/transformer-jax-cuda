@@ -1,0 +1,1 @@
+I'm going to change the backward pass since i call a linear function more than once. I'll add the vectors forst then call the linear function (should almost double the performances)
