@@ -1,5 +1,5 @@
+#include <cstdlib>
 #include <iostream>
-#include <iterator>
 
 __global__ void AddVec(float* A, float* B, float* C, int n){
     uint i {threadIdx.x + blockDim.x*blockIdx.x};
@@ -12,36 +12,41 @@ __global__ void AddVec(float* A, float* B, float* C, int n){
 
 int main(){
 
-    float a[1024*1024];
-    float b[1024*1024];
-    float c[1024*1024]; 
+    const uint N{1024*1024};
 
-    for(int i{0}; i<1024*1024; i++){ a[i] = 1; }
-    for(int i{0}; i<1024*1024; i++){ b[i] = 1; }
+    float* a = (float*)malloc(N*sizeof(float));
+    float* b = (float*)malloc(N*sizeof(float));
+    float* c = (float*)malloc(N*sizeof(float)); 
+
+    for(int i{0}; i<N; i++){ a[i] = 1; }
+    for(int i{0}; i<N; i++){ b[i] = 1; }
 
     float* A{nullptr};
     float* B{nullptr};
     float* C{nullptr};
 
-    cudaMalloc(&A, 1024*1024*sizeof(float));
-    cudaMalloc(&B, 1024*1024*sizeof(float));
-    cudaMalloc(&C, 1024*1024*sizeof(float));
+    cudaMalloc(&A, N*sizeof(float));
+    cudaMalloc(&B, N*sizeof(float));
+    cudaMalloc(&C, N*sizeof(float));
 
-    cudaMemcpy(A, a, 1024*1024*sizeof(float), cudaMemcpyDefault);
-    cudaMemcpy(B, b, 1024*1024*sizeof(float), cudaMemcpyDefault);
-    cudaMemcpy(C, c, 1024*1024*sizeof(float), cudaMemcpyDefault);
+    cudaMemcpy(A, a, N*sizeof(float), cudaMemcpyDefault);
+    cudaMemcpy(B, b, N*sizeof(float), cudaMemcpyDefault);
 
-    AddVec<<<1024, 1024>>>(A, B, C, 1024*1024);
+    AddVec<<<1024, 1024>>>(A, B, C, N);
     cudaDeviceSynchronize();
     
-    cudaMemcpy(c,C,1024*1024*sizeof(float), cudaMemcpyDefault);
+    cudaMemcpy(c,C,N*sizeof(float), cudaMemcpyDefault);
 
-    for(int i{0}; i<1024*1024; i++){
+    for(int i{0}; i<N; i++){
     std::cout << c[i] << ",";
     }
     std::cout << "\n";
     std::cout<<"Hello World\n";
 
+
+    free(a);
+    free(b);
+    free(c);
     cudaFree(A);
     cudaFree(B);
     cudaFree(C);
