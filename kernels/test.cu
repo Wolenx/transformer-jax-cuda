@@ -34,13 +34,13 @@ int main(){
 
     AddVec<<<1024, 1024>>>(A, B, C, N);
     cudaDeviceSynchronize();
-    
+    std::cout << "did the GPU";
+    std::cout << "starting CPU\n";
+    for(int i{0}; i<N; i++){c[i]=a[i]+b[i];}
+    std::cout << "finished the CPU\n";
+
     cudaMemcpy(c,C,N*sizeof(float), cudaMemcpyDefault);
 
-    for(int i{0}; i<N; i++){
-    std::cout << c[i] << ",";
-    }
-    std::cout << "\n";
     std::cout<<"Hello World\n";
 
 
