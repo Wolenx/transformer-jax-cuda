@@ -12,29 +12,31 @@ __global__ void AddVec(float* A, float* B, float* C, int n){
 
 int main(){
 
-    float a[5] {1,2,3,4,5};
-    float b[5] {5,4,3,2,1};
-    float c[5];
+    float a[1024*1024];
+    float b[1024*1024];
+    float c[1024*1024]; 
 
+    for(int i{0}; i<1024*1024; i++){ a[i] = 1; }
+    for(int i{0}; i<1024*1024; i++){ b[i] = 1; }
 
     float* A{nullptr};
     float* B{nullptr};
     float* C{nullptr};
 
-    cudaMalloc(&A, 5*sizeof(float));
-    cudaMalloc(&B, 5*sizeof(float));
-    cudaMalloc(&C, 5*sizeof(float));
+    cudaMalloc(&A, 1024*1024*sizeof(float));
+    cudaMalloc(&B, 1024*1024*sizeof(float));
+    cudaMalloc(&C, 1024*1024*sizeof(float));
 
-    cudaMemcpy(A, a, 5*sizeof(float), cudaMemcpyDefault);
-    cudaMemcpy(B, b, 5*sizeof(float), cudaMemcpyDefault);
-    cudaMemcpy(C, c, 5*sizeof(float), cudaMemcpyDefault);
+    cudaMemcpy(A, a, 1024*1024*sizeof(float), cudaMemcpyDefault);
+    cudaMemcpy(B, b, 1024*1024*sizeof(float), cudaMemcpyDefault);
+    cudaMemcpy(C, c, 1024*1024*sizeof(float), cudaMemcpyDefault);
 
-    AddVec<<<1, 32>>>(A, B, C, 5);
+    AddVec<<<1024, 1024>>>(A, B, C, 1024*1024);
     cudaDeviceSynchronize();
     
-    cudaMemcpy(c,C,5*sizeof(float), cudaMemcpyDefault);
+    cudaMemcpy(c,C,1024*1024*sizeof(float), cudaMemcpyDefault);
 
-    for(int i{0}; i<5; i++){
+    for(int i{0}; i<1024*1024; i++){
     std::cout << c[i] << ",";
     }
     std::cout << "\n";
