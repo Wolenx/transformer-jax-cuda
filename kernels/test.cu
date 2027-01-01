@@ -34,7 +34,10 @@ int main(){
     
     cudaMemcpy(c,C,5*sizeof(float), cudaMemcpyDefault);
 
-    std::cout << c <<std::endl;
+    for(int i{0}; i<5; i++){
+    std::cout << c << ",";
+    }
+    std::cout << "\n";
     std::cout<<"Hello World\n";
 
     cudaFree(A);
