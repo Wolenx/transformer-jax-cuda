@@ -29,7 +29,7 @@ int main(){
     cudaMemcpy(B, b, 5*sizeof(float), cudaMemcpyDefault);
     cudaMemcpy(C, c, 5*sizeof(float), cudaMemcpyDefault);
 
-    AddVec<<1, 32>>(A, B, C, 5);
+    AddVec<<<1, 32>>>(A, B, C, 5);
     cudaDeviceSynchronize();
     
     cudaMemcpy(c,C,5*sizeof(float), cudaMemcpyDefault);
