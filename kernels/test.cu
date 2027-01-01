@@ -35,7 +35,7 @@ int main(){
     cudaMemcpy(c,C,5*sizeof(float), cudaMemcpyDefault);
 
     for(int i{0}; i<5; i++){
-    std::cout << c << ",";
+    std::cout << c[i] << ",";
     }
     std::cout << "\n";
     std::cout<<"Hello World\n";
