@@ -12,7 +12,7 @@ __global__ void AddVec(float* A, float* B, float* C, int n){
 
 int main(){
 
-    const uint N{1024*1024};
+    const uint N{1024*1024*16};
 
     float* a = (float*)malloc(N*sizeof(float));
     float* b = (float*)malloc(N*sizeof(float));
@@ -32,12 +32,13 @@ int main(){
     cudaMemcpy(A, a, N*sizeof(float), cudaMemcpyDefault);
     cudaMemcpy(B, b, N*sizeof(float), cudaMemcpyDefault);
 
+    std::cout << "Starting on GPU\n";
     AddVec<<<1024, 1024>>>(A, B, C, N);
     cudaDeviceSynchronize();
-    std::cout << "did the GPU";
-    std::cout << "starting CPU\n";
+    std::cout << "Finished on GPU\n";
+    std::cout << "Starting on CPU\n";
     for(int i{0}; i<N; i++){c[i]=a[i]+b[i];}
-    std::cout << "finished the CPU\n";
+    std::cout << "Finished on CPU\n";
 
     cudaMemcpy(c,C,N*sizeof(float), cudaMemcpyDefault);
 
