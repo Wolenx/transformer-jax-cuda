@@ -12,7 +12,7 @@ __global__ void AddVec(float* A, float* B, float* C, int n){
 
 int main(){
 
-    const uint N{1024*1024*16*16};
+    const uint N{1024*1024*16*16*16};
 
     float* a = (float*)malloc(N*sizeof(float));
     float* b = (float*)malloc(N*sizeof(float));
