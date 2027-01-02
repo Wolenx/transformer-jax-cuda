@@ -14,9 +14,13 @@ int main(){
 
     const int N{1024*1024*1024};
 
-    float* a = (float*)malloc(N*sizeof(float));
-    float* b = (float*)malloc(N*sizeof(float));
-    float* c = (float*)malloc(N*sizeof(float)); 
+    float* a;
+    float* b;
+    float* c;
+
+    cudaMallocHost(&a, N*sizeof(float));
+    cudaMallocHost(&b, N*sizeof(float));
+    cudaMallocHost(&c, N*sizeof(float));
 
     for(int i{0}; i<N; i++){ a[i] = 1; }
     for(int i{0}; i<N; i++){ b[i] = 1; }
@@ -45,9 +49,9 @@ int main(){
     std::cout<<"Hello World\n";
 
 
-    free(a);
-    free(b);
-    free(c);
+    cudaFreeHost(a);
+    cudaFreeHost(b);
+    cudaFreeHost(c);
     cudaFree(A);
     cudaFree(B);
     cudaFree(C);
